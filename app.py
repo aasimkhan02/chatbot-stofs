@@ -1,5 +1,4 @@
 import streamlit as st
-from performance_config import setup_performance
 from data_loader import load_data
 from query_engine import get_point_data, compute_summary
 from nlp_engine import parse_query

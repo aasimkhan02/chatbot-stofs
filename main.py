@@ -1,10 +1,8 @@
-from performance_config import setup_performance
 from data_loader import load_data
 from query_engine import get_point_data, compute_summary
 from visualizer import plot_point
 from nlp_engine import parse_query
 
-setup_performance()
 
 print("Chatbot ready.")
 print("Try:")
