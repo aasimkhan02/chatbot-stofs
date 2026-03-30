@@ -4,7 +4,6 @@ from query_engine import get_point_data, compute_summary
 from nlp_engine import parse_query
 import matplotlib.pyplot as plt
 
-setup_performance()
 
 st.title("STOFS chatbot")
 
