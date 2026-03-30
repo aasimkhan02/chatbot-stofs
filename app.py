@@ -1,10 +1,13 @@
 import streamlit as st
 import matplotlib.pyplot as plt
 from dask.diagnostics import ProgressBar
+import dask
 
 from data_loader import load_data
 from query_engine import get_point_data
 from nlp_engine import parse_query
+
+dask.config.set(scheduler="threads")
 
 st.set_page_config(page_title="STOFS Chatbot", layout="wide")
 
@@ -15,6 +18,7 @@ with st.sidebar:
     st.header("Examples")
     st.write("plot node 100 date 20260125")
     st.write("summary station 200 20260125")
+    st.write("skill node 100 date 20260125")
 
 @st.cache_resource
 def get_data(date):
@@ -51,7 +55,7 @@ if query:
         status.write("Downloading data and computing summary...")
 
         with ProgressBar():
-            zeta = data["zeta"].compute()
+            zeta = data["zeta"].isel(time=slice(0, 500)).compute()
 
         summary = {
             "mean": float(zeta.mean()),
@@ -70,7 +74,7 @@ if query:
         status.write("Downloading data for visualization...")
 
         with ProgressBar():
-            zeta = data['zeta'].isel(time=slice(0, 50)).compute()
+            zeta = data['zeta'].isel(time=slice(0, 100)).compute()
 
         status.write("Rendering plot...")
 
@@ -83,3 +87,20 @@ if query:
         st.pyplot(fig)
 
         status.update(label="Completed", state="complete")
+
+    elif intent == "skill":
+        status.write("Downloading data and computing skill metrics...")
+
+        with ProgressBar():
+            zeta = data["zeta"].isel(time=slice(0, 500)).compute()
+
+        skill = {
+            "variance": float(zeta.var()),
+            "std_dev": float(zeta.std())
+        }
+
+        status.update(label="Completed", state="complete")
+
+        col1, col2 = st.columns(2)
+        col1.metric("Variance", f"{skill['variance']:.3f}")
+        col2.metric("Std Dev", f"{skill['std_dev']:.3f}")

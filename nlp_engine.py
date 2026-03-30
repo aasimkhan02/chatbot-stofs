@@ -31,6 +31,9 @@ def detect_intent(text):
     if any(w in text for w in ["summary", "stats", "mean", "max", "min"]):
         return "summary"
 
+    if "skill" in text:
+        return "skill"
+
     return None
 
 

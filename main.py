@@ -1,11 +1,15 @@
 from data_loader import load_data
-from query_engine import get_point_data, compute_summary
+from query_engine import get_point_data, compute_summary, compute_skill
 from visualizer import plot_point
 from nlp_engine import parse_query
 from dask.diagnostics import ProgressBar
+import dask
+
+dask.config.set(scheduler="threads")
 
 print("Chatbot ready")
 print("Try: plot node 100 date 20260125")
+print("Also try: skill node 100 date 20260125")
 
 ds_cache = {}
 
@@ -41,17 +45,13 @@ while True:
         print("Invalid node")
         continue
 
+    # =========================
+
     if intent == "summary":
         print("Computing summary...")
 
         with ProgressBar():
-            zeta = data["zeta"].compute()
-
-        summary = {
-            "mean": float(zeta.mean()),
-            "max": float(zeta.max()),
-            "min": float(zeta.min())
-        }
+            summary = compute_summary(data, date, node)
 
         print(summary)
 
@@ -59,6 +59,14 @@ while True:
         print("Fetching data & plotting...")
 
         with ProgressBar():
-            zeta = data['zeta'].isel(time=slice(0, 50)).compute()
+            zeta = data["zeta"].isel(time=slice(0, 100)).compute()
 
         plot_point({"zeta": zeta}, node)
+
+    elif intent == "skill":
+        print("Computing skill metrics...")
+
+        with ProgressBar():
+            skill = compute_skill(data, date, node)
+
+        print(skill)
