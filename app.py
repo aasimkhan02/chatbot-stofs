@@ -1,43 +1,85 @@
 import streamlit as st
-from data_loader import load_data
-from query_engine import get_point_data, compute_summary
-from nlp_engine import parse_query
 import matplotlib.pyplot as plt
+from dask.diagnostics import ProgressBar
 
+from data_loader import load_data
+from query_engine import get_point_data
+from nlp_engine import parse_query
 
-st.title("STOFS chatbot")
+st.set_page_config(page_title="STOFS Chatbot", layout="wide")
 
-query = st.text_input("Ask something")
+st.title("STOFS Data Chatbot")
+st.caption("Query ocean model data")
 
-if 'ds_cache' not in st.session_state:
-    st.session_state.ds_cache = {}
+with st.sidebar:
+    st.header("Examples")
+    st.write("plot node 100 date 20260125")
+    st.write("summary station 200 20260125")
+
+@st.cache_resource
+def get_data(date):
+    return load_data(date)
+
+query = st.text_input("Enter your query")
 
 if query:
     parsed = parse_query(query)
 
     intent = parsed["intent"]
     date = parsed["date"]
-    node_idx = parsed["node"]
+    node = parsed["node"]
 
-    if not intent or not date or node_idx is None:
-        st.error("Could not understand query")
-    else:
-        if date not in st.session_state.ds_cache:
-            with st.spinner("Loading dataset..."):
-                st.session_state.ds_cache[date] = load_data(date)
+    if not intent or not date or node is None:
+        st.warning("Try: plot node 100 date 20260125")
+        st.stop()
 
-        ds = st.session_state.ds_cache[date]
-        data = get_point_data(ds, node_idx)
+    status = st.status("Running query...", expanded=True)
 
-        if intent == "summary":
-            summary = compute_summary(data)
-            st.write(summary)
+    status.write("Loading dataset metadata from S3...")
+    ds = get_data(date)
 
-        elif intent == "plot":
-            zeta = data['zeta'].isel(time=slice(0, 50)).values
+    status.write("Extracting node data...")
+    data = get_point_data(ds, node)
 
-            fig, ax = plt.subplots()
-            ax.plot(zeta)
-            ax.set_title(f"Node {node_idx}")
+    if data is None:
+        status.update(label="Invalid node", state="error")
+        st.stop()
 
-            st.pyplot(fig)
+    st.subheader(f"Node {node} | {date}")
+
+    if intent == "summary":
+        status.write("Downloading data and computing summary...")
+
+        with ProgressBar():
+            zeta = data["zeta"].compute()
+
+        summary = {
+            "mean": float(zeta.mean()),
+            "max": float(zeta.max()),
+            "min": float(zeta.min())
+        }
+
+        status.update(label="Completed", state="complete")
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Mean", f"{summary['mean']:.3f}")
+        col2.metric("Max", f"{summary['max']:.3f}")
+        col3.metric("Min", f"{summary['min']:.3f}")
+
+    elif intent == "plot":
+        status.write("Downloading data for visualization...")
+
+        with ProgressBar():
+            zeta = data['zeta'].isel(time=slice(0, 50)).compute()
+
+        status.write("Rendering plot...")
+
+        fig, ax = plt.subplots()
+        ax.plot(zeta.values)
+        ax.set_title(f"Node {node}")
+        ax.set_xlabel("Time")
+        ax.set_ylabel("Water Level")
+
+        st.pyplot(fig)
+
+        status.update(label="Completed", state="complete")

@@ -2,12 +2,10 @@ from data_loader import load_data
 from query_engine import get_point_data, compute_summary
 from visualizer import plot_point
 from nlp_engine import parse_query
+from dask.diagnostics import ProgressBar
 
-
-print("Chatbot ready.")
-print("Try:")
-print("summary node 100 date 20260125")
-print("plot station 200 for 20250125\n")
+print("Chatbot ready")
+print("Try: plot node 100 date 20260125")
 
 ds_cache = {}
 
@@ -21,35 +19,46 @@ while True:
 
     intent = parsed["intent"]
     date = parsed["date"]
-    node_idx = parsed["node"]
+    node = parsed["node"]
 
-    if not intent or not date or node_idx is None:
-        print("Could not understand. Try: plot node 100 date 20260125")
+    if not intent or not date or node is None:
+        print("Invalid query")
         continue
 
     if date not in ds_cache:
-        print(f"Loading dataset for {date}...")
+        print(f"Loading metadata for {date}...")
         try:
             ds_cache[date] = load_data(date)
         except Exception as e:
-            print("Failed to load:", e)
+            print("Failed:", e)
             continue
 
     ds = ds_cache[date]
 
-    data = get_point_data(ds, node_idx)
+    data = get_point_data(ds, node)
 
     if data is None:
-        print("Invalid node index")
+        print("Invalid node")
         continue
 
     if intent == "summary":
-        summary = compute_summary(data)
+        print("Computing summary...")
 
-        print(f"\nDate {date}, Node {node_idx}")
-        print(f"Mean: {summary['mean']:.3f}")
-        print(f"Max : {summary['max']:.3f}")
-        print(f"Min : {summary['min']:.3f}\n")
+        with ProgressBar():
+            zeta = data["zeta"].compute()
+
+        summary = {
+            "mean": float(zeta.mean()),
+            "max": float(zeta.max()),
+            "min": float(zeta.min())
+        }
+
+        print(summary)
 
     elif intent == "plot":
-        plot_point(data, node_idx)
+        print("Fetching data & plotting...")
+
+        with ProgressBar():
+            zeta = data['zeta'].isel(time=slice(0, 50)).compute()
+
+        plot_point({"zeta": zeta}, node)

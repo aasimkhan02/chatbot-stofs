@@ -1,10 +1,8 @@
 import re
 from datetime import datetime
-
-INTENTS = ["summary", "plot"]
+from station_map import get_node_from_location
 
 def extract_date(text):
-    # formats: 20260125 OR "jan 25 2026"
     match = re.search(r"\d{8}", text)
     if match:
         return match.group(0)
@@ -20,16 +18,17 @@ def extract_node(text):
     match = re.search(r"(node|station)\s*(\d+)", text)
     if match:
         return int(match.group(2))
-    return None
+
+    return get_node_from_location(text)
 
 
 def detect_intent(text):
     text = text.lower()
 
-    if any(word in text for word in ["plot", "graph", "visualize", "show graph"]):
+    if any(w in text for w in ["plot", "graph", "show", "visualize"]):
         return "plot"
 
-    if any(word in text for word in ["summary", "stats", "statistics", "mean"]):
+    if any(w in text for w in ["summary", "stats", "mean", "max", "min"]):
         return "summary"
 
     return None
@@ -38,12 +37,8 @@ def detect_intent(text):
 def parse_query(text):
     text = text.lower()
 
-    intent = detect_intent(text)
-    date = extract_date(text)
-    node = extract_node(text)
-
     return {
-        "intent": intent,
-        "date": date,
-        "node": node
+        "intent": detect_intent(text),
+        "date": extract_date(text),
+        "node": extract_node(text)
     }
