@@ -1,10 +1,7 @@
 xarray>=2023.0.0
-netcdf4
-fsspec
-s3fs>=2023.0.0
-matplotlib
 h5netcdf>=1.2.0
-dask[complete]>=2023.0.0
+s3fs>=2023.0.0
+fsspec>=2023.0.0
+matplotlib
 numpy
-boto3
-tqdm
+streamlit
