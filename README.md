@@ -124,6 +124,47 @@ Skill metrics — station 8 on 20260125:
   Insight: Tide-dominated signal — stable oscillations, no extreme events
 ```
 
+### Demo Queries
+
+These queries showcase the full capabilities of the chatbot:
+
+Core functionality
+```
+plot station 8 20260125
+summary station 8 20260125
+skill station 8 20260125
+trend station 8 20260125
+range station 8 20260125
+```
+
+Natural language queries
+```
+show station 8 january 25 2026
+give stats for station 8 on 20260125
+is station 8 rising today
+```
+
+Multi-station comparison
+```
+compare station 8 and station 12 20260125
+station 8 vs station 12 20260125
+```
+
+Multi-date comparison
+```
+compare station 8 20260124 vs 20260125
+```
+
+Insight & explanation
+```
+explain station 8 20260125
+```
+
+Anomaly detection
+```
+detect anomalies station 8 20260125
+```
+
 ## Notes
 
 - Results are cached in memory for the duration of the session. Repeating the same query is instant.
