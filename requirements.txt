@@ -5,3 +5,4 @@ fsspec>=2023.0.0
 matplotlib
 numpy
 streamlit
+scipy
