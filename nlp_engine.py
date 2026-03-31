@@ -9,6 +9,14 @@ def extract_all_dates(text):
     for m in re.finditer(r"\b(\d{8})\b", text):
         dates.append(m.group(1))
 
+    for m in re.finditer(r"\b(\d{4})-(\d{2})-(\d{2})\b", text):
+        y, mth, d = m.groups()
+        dates.append(f"{y}{mth}{d}")
+
+    for m in re.finditer(r"\b(\d{2})/(\d{2})/(\d{4})\b", text):
+        d, mth, y = m.groups()
+        dates.append(f"{y}{mth}{d}")
+
     if dates:
         return dates
 
@@ -136,7 +144,7 @@ def no_station_message():
 def no_date_message():
     return (
         "I couldn't find a date in your query.\n"
-        "Try '20260125', 'january 25 2026', 'today', or 'yesterday'."
+        "Try '20260125', '2026-01-25', '25/01/2026', 'january 25 2026', 'today', or 'yesterday'."
     )
 
 

@@ -1,12 +1,14 @@
+import time
 from data_loader import load_data
 from query_engine import (get_point_data, compute_summary, compute_skill,
-                          compute_trend, compute_range, compute_multidate_summary,
-                          CACHE, get_cached_key)
+                          compute_trend, compute_range, compute_anomalies,
+                          compute_multidate_summary, CACHE, get_cached_key)
 from visualizer import plot_point, plot_compare, plot_multidate
 from nlp_engine import (parse_query, HELP_TEXT, unknown_intent_message,
                         no_station_message, no_date_message,
                         compare_two_stations_message, compare_two_dates_message)
 from station_map import load_station_map, print_stations
+from validator import log_query, validate_summary, print_logs
 import numpy as np
 
 print("STOFS Chatbot — type 'help' for options, 'exit' to quit\n")
@@ -30,30 +32,32 @@ def get_ds(date):
 
 while True:
     try:
-        query = input(">> ").strip()
+        raw_query = input(">> ").strip()
     except (EOFError, KeyboardInterrupt):
         print("\nGoodbye!")
         break
 
-    if not query:
+    if not raw_query:
         continue
-    if query.lower() in ("exit", "quit", "q"):
+    if raw_query.lower() in ("exit", "quit", "q"):
         print("Goodbye!")
         break
-
-    if query.lower() in ("stations", "list stations"):
+    if raw_query.lower() in ("stations", "list stations"):
         if not ds_cache:
             print("  Load a dataset first, e.g.: plot station 8 20260125")
         else:
-            ds = next(iter(ds_cache.values()))
-            print_stations(ds)
+            print_stations(next(iter(ds_cache.values())))
         continue
-
-    if query.lower() == "help":
+    if raw_query.lower() == "help":
         print(HELP_TEXT)
         continue
+    if raw_query.lower() in ("logs", "history"):
+        print_logs()
+        continue
 
-    parsed = parse_query(query)
+    t_start = time.time()
+
+    parsed = parse_query(raw_query)
     intent = parsed["intent"]
     date   = parsed["date"]
     dates  = parsed["dates"]
@@ -64,7 +68,7 @@ while True:
         print(HELP_TEXT)
         continue
 
-    if not date and intent not in ("help",):
+    if not date:
         print(no_date_message())
         continue
 
@@ -76,7 +80,7 @@ while True:
         ds_b = get_ds(dates[1])
         if ds_a is None or ds_b is None:
             continue
-        parsed = parse_query(query, ds=ds_a)
+        parsed = parse_query(raw_query, ds=ds_a)
         node = parsed["node"]
         if node is None:
             print(no_station_message())
@@ -99,17 +103,15 @@ while True:
         print(f"\n  {r['interpretation']}")
         va = data_a["zeta"].isel(time=slice(0, 100)).values
         vb = data_b["zeta"].isel(time=slice(0, 100)).values
+        log_query(raw_query, parsed, r, time.time() - t_start)
         plot_multidate({dates[0]: va, dates[1]: vb}, node)
         continue
 
     if intent == "compare":
-        if not date:
-            print(no_date_message())
-            continue
         ds = get_ds(date)
         if ds is None:
             continue
-        parsed = parse_query(query, ds=ds)
+        parsed = parse_query(raw_query, ds=ds)
         nodes = parsed["nodes"]
         if len(nodes) < 2:
             print(compare_two_stations_message())
@@ -135,18 +137,15 @@ while True:
             print("  Minor difference — likely local bathymetric variation.")
         else:
             print("  Significant difference — stations may be in distinct tidal regimes.")
+        log_query(raw_query, parsed, {"mean_diff": mean_diff}, time.time() - t_start)
         plot_compare({nodes[0]: va, nodes[1]: vb})
-        continue
-
-    if not date:
-        print(no_date_message())
         continue
 
     ds = get_ds(date)
     if ds is None:
         continue
 
-    parsed = parse_query(query, ds=ds)
+    parsed = parse_query(raw_query, ds=ds)
     intent = parsed["intent"]
     node   = parsed["node"]
 
@@ -159,17 +158,20 @@ while True:
         print(f"  {err}")
         continue
 
+    result = None
+
     if intent == "summary":
         print(f"\nSummary — station {node} on {date}:\n")
         r = compute_summary(data, date, node)
+        result = r
         print(f"  Mean:   {r['mean']:+.4f} m")
         print(f"  Median: {r['median']:+.4f} m")
         print(f"  Max:    {r['max']:.4f} m")
         print(f"  Min:    {r['min']:.4f} m")
         print(f"  Std:    {r['std']:.4f} m")
         print(f"  Points: {r['count']}")
-        print(f"\n  {r["explanation"]}")
-        print(f"  Insight: {r["insight"]}")
+        print(f"\n  {r['explanation']}")
+        print(f"  Insight: {r['insight']}")
 
     elif intent == "plot":
         key = get_cached_key(date, node, "plot")
@@ -181,56 +183,62 @@ while True:
     elif intent == "skill":
         print(f"\nSkill metrics — station {node} on {date}:\n")
         r = compute_skill(data, date, node)
+        result = r
         print(f"  Variance: {r['variance']:.6f}")
         print(f"  Std Dev:  {r['std_dev']:.6f}")
         print(f"  RMS:      {r['rmse']:.6f}")
         print(f"  CV:       {r['cv']:.4f}")
-        print(f"\n  {r["explanation"]}")
-        print(f"  Insight: {r["insight"]}")
+        print(f"\n  {r['explanation']}")
+        print(f"  Insight: {r['insight']}")
 
     elif intent == "trend":
         print(f"\nTrend — station {node} on {date}:\n")
         r = compute_trend(data, date, node)
+        result = r
         print(f"  {r['description']}")
         print(f"  Start:      {r['start']:.4f} m")
         print(f"  End:        {r['end']:.4f} m")
         print(f"  Net change: {r['net_change']:+.4f} m")
-        print(f"\n  {r["explanation"]}")
-        print(f"  Insight: {r["insight"]}")
+        print(f"\n  {r['explanation']}")
+        print(f"  Insight: {r['insight']}")
 
     elif intent == "range":
         print(f"\nRange — station {node} on {date}:\n")
         r = compute_range(data, date, node)
+        result = r
         print(f"  Max:       {r['max']:.4f} m  (step {r['peak_idx']})")
         print(f"  Min:       {r['min']:.4f} m  (step {r['trough_idx']})")
         print(f"  Range:     {r['range']:.4f} m")
         print(f"  Amplitude: {r['amplitude']:.4f} m")
-        print(f"\n  {r["explanation"]}")
-        print(f"  Insight: {r["insight"]}")
+        print(f"\n  {r['explanation']}")
+        print(f"  Insight: {r['insight']}")
 
     elif intent == "anomaly":
         print(f"\nAnomaly detection — station {node} on {date}:\n")
-        v = data["zeta"].isel(time=slice(0, 100)).values
-        mean = np.mean(v)
-        std = np.std(v)
-        anomalies = [i for i, x in enumerate(v) if abs(x - mean) > 2 * std]
-
-        if anomalies:
-            print(f"  Detected {len(anomalies)} anomalies at steps: {anomalies[:10]}")
-            print("  Possible unusual water level events")
+        r = compute_anomalies(data, date, node)
+        result = r
+        if r["found"]:
+            print(f"  {r['count']} anomalies detected at steps: {r['indices'][:10]}")
+            for i, idx in enumerate(r["indices"][:10]):
+                print(f"    step {idx}: {r['values'][i]:+.4f} m  (mean={r['mean']:+.4f}, threshold={r['threshold']}*std)")
+            print(f"\n  These time steps exceed {r['threshold']} standard deviations from the mean.")
+            print(f"  Possible causes: storm surge, model instability, or tidal extremes.")
         else:
-            print("  No significant anomalies detected")
-        
+            print("  No significant anomalies detected.")
+            print(f"  All values within {r['threshold']} standard deviations of mean ({r['mean']:+.4f} m).")
+
     elif intent == "explain":
         print(f"\nExplanation — station {node} on {date}:\n")
-
-        r1 = compute_summary(data, date, node)
-        r2 = compute_trend(data, date, node)
-        r3 = compute_range(data, date, node)
-
-        insight = r2["insight"]
-
-        print(f"  {insight}")
+        r_sum = compute_summary(data, date, node)
+        r_trend = compute_trend(data, date, node)
+        r_range = compute_range(data, date, node)
+        result = {"insight": r_trend["insight"]}
+        print(f"  {r_trend['insight']}")
+        print(f"\n  Mean water level: {r_sum['mean']:+.4f} m over {r_sum['count']} time steps.")
+        print(f"  Trend: {r_trend['description']}")
+        print(f"  Tidal range: {r_range['range']:.4f} m ({r_range['explanation']})")
 
     else:
         print(unknown_intent_message())
+
+    log_query(raw_query, parsed, result, time.time() - t_start)

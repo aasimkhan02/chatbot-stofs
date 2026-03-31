@@ -3,9 +3,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from data_loader import load_data
+import time
 from query_engine import (get_point_data, compute_summary, compute_skill,
-                          compute_trend, compute_range, compute_multidate_summary,
-                          CACHE, get_cached_key)
+                          compute_trend, compute_range, compute_anomalies,
+                          compute_multidate_summary, CACHE, get_cached_key)
+from validator import log_query
 from nlp_engine import (parse_query, HELP_TEXT, unknown_intent_message,
                         no_station_message, no_date_message,
                         compare_two_stations_message, compare_two_dates_message)
@@ -42,6 +44,8 @@ def warn(msg):
     st.warning(msg)
     st.stop()
 
+
+t_start = time.time()
 
 query = st.text_input("Ask a question about ocean water levels",
                       placeholder="e.g. trend station 8 20260125")
@@ -240,6 +244,28 @@ with st.status("Running query...", expanded=True) as status:
         col4.metric("Amplitude", f"{r['amplitude']:.4f} m")
         st.info(r["explanation"])
         st.caption(f"Insight: {r['insight']}")
+
+    elif intent == "anomaly":
+        r = compute_anomalies(data, date, node)
+        status.update(label="Done", state="complete")
+        if r["found"]:
+            st.warning(f"{r['count']} anomalies detected at steps: {r['indices'][:10]}")
+            rows = [{"Step": idx, "Value (m)": round(val, 4)} for idx, val in zip(r["indices"][:10], r["values"][:10])]
+            import pandas as pd
+            st.dataframe(pd.DataFrame(rows), use_container_width=True)
+            st.caption(f"Values exceed {r['threshold']} standard deviations from mean ({r['mean']:+.4f} m).")
+        else:
+            st.success(f"No anomalies detected. All values within {r['threshold']} std of mean.")
+
+    elif intent == "explain":
+        r_sum   = compute_summary(data, date, node)
+        r_trend = compute_trend(data, date, node)
+        r_range = compute_range(data, date, node)
+        status.update(label="Done", state="complete")
+        st.markdown(f"**{r_trend['insight']}**")
+        st.write(f"Mean water level is **{r_sum['mean']:+.4f} m** over {r_sum['count']} time steps.")
+        st.write(f"Trend: {r_trend['description']}")
+        st.write(f"Tidal range: {r_range['range']:.4f} m — {r_range['explanation']}")
 
     else:
         status.update(label="Unrecognised", state="error")

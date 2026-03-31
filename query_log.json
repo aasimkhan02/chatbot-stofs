@@ -1,0 +1,119 @@
+[
+  {
+    "query": "skill station 8 2026-01-25",
+    "intent": "skill",
+    "date": "20260125",
+    "node": 8,
+    "latency": 20.8093,
+    "result": {
+      "variance": 0.016943,
+      "std_dev": 0.130164,
+      "rmse": 0.246955,
+      "cv": 0.586492,
+      "explanation": "low variability \u2014 small tidal fluctuations",
+      "insight": "Tide-dominated signal \u2014 stable oscillations, no extreme events"
+    }
+  },
+  {
+    "query": "summary station 8 25/01/2026",
+    "intent": "summary",
+    "date": "20260125",
+    "node": 8,
+    "latency": 0.0114,
+    "result": {
+      "mean": -0.209867,
+      "median": -0.248183,
+      "max": 0.126811,
+      "min": -0.341268,
+      "std": 0.130164,
+      "count": 100,
+      "explanation": "low variability \u2014 small tidal fluctuations",
+      "insight": "Tide-dominated signal \u2014 stable oscillations, no extreme events"
+    }
+  },
+  {
+    "query": "compare station 8 and station 12 2026-01-25",
+    "intent": "compare",
+    "date": "20260125",
+    "node": 8,
+    "latency": 0.018,
+    "result": {
+      "mean_diff": 0.130838
+    }
+  },
+  {
+    "query": "trend station 5 january 25 2026",
+    "intent": "trend",
+    "date": "20260125",
+    "node": 5,
+    "latency": 0.0242,
+    "result": {
+      "slope": -0.033805,
+      "direction": "falling",
+      "start": 0.539215,
+      "end": -1.031898,
+      "net_change": -1.571113,
+      "description": "Water level is falling (-0.033805 m/step)",
+      "explanation": "water level is rapidly falling over the period",
+      "insight": "High variability \u2014 possible storm surge or extreme event"
+    }
+  },
+  {
+    "query": "range station 3 2 days ago",
+    "intent": "range",
+    "date": "20260329",
+    "node": 3,
+    "latency": 11.2003,
+    "result": {
+      "max": 1.21519,
+      "min": -1.42491,
+      "range": 2.6401,
+      "peak_idx": 68,
+      "trough_idx": 2,
+      "amplitude": 1.32005,
+      "explanation": "large range \u2014 macro-tidal or surge influence likely",
+      "insight": "High variability \u2014 possible storm surge or extreme event"
+    }
+  },
+  {
+    "query": "compare station 8 and station 12 2026-01-25",
+    "intent": "compare",
+    "date": "20260125",
+    "node": 8,
+    "latency": 0.01,
+    "result": {
+      "mean_diff": 0.130838
+    }
+  },
+  {
+    "query": "plot station 8 20260125",
+    "intent": "plot",
+    "date": "20260125",
+    "node": 8,
+    "latency": 1.4253,
+    "result": null
+  },
+  {
+    "query": "plot station 8 20260125",
+    "intent": "plot",
+    "date": "20260125",
+    "node": 8,
+    "latency": 1.3567,
+    "result": null
+  },
+  {
+    "query": "2026-01-25 station 9 variability",
+    "intent": "skill",
+    "date": "20260125",
+    "node": 9,
+    "latency": 0.0132,
+    "result": {
+      "variance": 0.110637,
+      "std_dev": 0.332622,
+      "rmse": 0.355142,
+      "cv": 1.138871,
+      "explanation": "moderate variability \u2014 typical tidal range",
+      "insight": "Normal tidal behavior"
+    }
+  }
+]
